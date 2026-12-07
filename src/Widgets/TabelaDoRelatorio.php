@@ -66,14 +66,16 @@ class TabelaDoRelatorio extends BaseWidget
                         $sortDirection === 'desc',
                     ));
 
-                return new LengthAwarePaginator(
+                // Os mesmos botoes de pagina que o Filament mostra nas tabelas do Eloquent: ele
+                // pagina com onEachSide(0), e o Laravel, por omissao, com 3 de cada lado.
+                return (new LengthAwarePaginator(
                     items: $linhas->forPage($page, $recordsPerPage),
                     total: $linhas->count(),
                     perPage: $recordsPerPage,
                     currentPage: $page,
                     // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
                     options: ['pageName' => $this->getTablePaginationPageName()],
-                );
+                ))->onEachSide(0);
             })
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)

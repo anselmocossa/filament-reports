@@ -82,7 +82,9 @@ it('a tabela do bloco pagina de 10 em 10', function (): void {
         ->and($registos->total())->toBe(2)
         ->and($registos->perPage())->toBe(10)
         // Os botoes de pagina usam o nome do paginador: tem de ser o que a tabela le.
-        ->and($registos->getPageName())->toBe($widget->getTablePaginationPageName());
+        ->and($registos->getPageName())->toBe($widget->getTablePaginationPageName())
+        // Os botoes de pagina do Filament: 1 2 3 4 ... 49 50, nao 1 a 10 ... 49 50.
+        ->and($registos->onEachSide)->toBe(0);
 });
 
 it('a tabela avisa quando chega ao tecto do motor', function (): void {

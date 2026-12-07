@@ -12,7 +12,9 @@ All notable changes to `filament-reports` are documented in this file, in the
   an empty cell shows the "sem dados" placeholder. Every column sorts from its header, and a saved report
   has the search field beside the column manager. Numbers keep Filament's alignment instead of being
   pushed to the right. Search, sort and pagination run in `records()`, in that order, as the Filament
-  docs show for custom data.
+  docs show for custom data. The page buttons are Filament's too: the paginator uses `onEachSide(0)`,
+  as Filament does for its Eloquent tables, so a 50-page table shows `1 2 3 4 ... 49 50`, not every
+  page from 1 to 10.
 
 ### Fixed
 - Table blocks are paginated (10, 25 or 50 rows a page, 10 by default), in the report and in the
