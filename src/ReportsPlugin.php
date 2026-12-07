@@ -504,12 +504,14 @@ class ReportsPlugin implements Plugin
         // regista duas vezes (daria duas rotas com o mesmo nome).
         $panel->pages(array_values(array_diff([$this->centro, $this->assistente, $this->ver, $this->definicoes], $panel->getPages())));
         $panel->resources(array_values(array_diff([$this->recurso], $panel->getResources())));
-        $panel->widgets(array_values(array_diff([
+        // Os widgets dos blocos so existem dentro das paginas do relatorio, que os
+        // embutem por Livewire: registam-se como componentes e nao como widgets do
+        // painel. Como widgets, o Dashboard por omissao do Filament mostrava-os,
+        // vazios, no fim da pagina inicial de cada aplicacao.
+        $panel->livewireComponents([
             GraficoDoRelatorio::class,
             IndicadorDoRelatorio::class,
             TabelaDoRelatorio::class,
-        ], $panel->getWidgets())));
-        $panel->livewireComponents([
             TabelaDoCentro::class,
             TabelaDeAgendamentos::class,
             TabelaDeCorridas::class,

@@ -4,6 +4,15 @@ All notable changes to `filament-reports` are documented in this file, in the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-12-07
+
+### Fixed
+- The three block widgets (`GraficoDoRelatorio`, `IndicadorDoRelatorio`, `TabelaDoRelatorio`) are
+  registered as Livewire components, not as panel widgets. They only live inside the report pages,
+  which embed them by Livewire, but as panel widgets Filament's default Dashboard listed them too and
+  showed three empty boxes at the end of every app's home page. A dashboard that names its own
+  widgets was never affected.
+
 ## [1.2.2] - 2026-12-07
 
 ### Changed
