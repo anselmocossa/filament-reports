@@ -22,6 +22,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Livewire\Component;
 use RuntimeException;
 
@@ -142,23 +143,34 @@ class TabelaDoDetalheDoBloco extends Component implements HasActions, HasSchemas
 
         return $table
             ->identifier('detalheDoBloco')
-            ->records(fn (int $page, int $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator(
-                items: collect($payload['rows'] ?? [])->forPage($page, $recordsPerPage),
-                total: count($payload['rows'] ?? []),
-                perPage: $recordsPerPage,
-                currentPage: $page,
-                // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
-                options: ['pageName' => $this->getTablePaginationPageName()],
-            ))
+            // Dados fora do Eloquent, como na documentacao do Filament: a ordem e a pagina
+            // chegam a funcao e e ela que as aplica.
+            ->records(function (?string $sortColumn, ?string $sortDirection, int $page, int $recordsPerPage) use ($payload): LengthAwarePaginator {
+                $linhas = collect($payload['rows'] ?? [])
+                    ->when(filled($sortColumn), fn (Collection $linhas): Collection => $linhas->sortBy(
+                        $sortColumn,
+                        SORT_REGULAR,
+                        $sortDirection === 'desc',
+                    ));
+
+                return new LengthAwarePaginator(
+                    items: $linhas->forPage($page, $recordsPerPage),
+                    total: $linhas->count(),
+                    perPage: $recordsPerPage,
+                    currentPage: $page,
+                    // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
+                    options: ['pageName' => $this->getTablePaginationPageName()],
+                );
+            })
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
             ->columns(collect($colunas)
                 ->map(fn (string $rotulo, string $chave): TextColumn => TextColumn::make($chave)
                     ->label($rotulo)
-                    ->formatStateUsing(fn (mixed $state): string => $chave === 'dimensao'
-                        ? ($state === null ? 'sem dados' : (string) $state)
-                        : (is_numeric($state) ? number_format((float) $state, 0, ',', ' ') : (string) ($state ?? 'sem dados')))
-                    ->alignEnd(fn (): bool => $chave !== 'dimensao'))
+                    // Os valores saem como numa coluna numerica do Filament; a categoria como vem.
+                    ->when($chave !== 'dimensao', fn (TextColumn $coluna): TextColumn => $coluna->numeric())
+                    ->placeholder('sem dados')
+                    ->sortable())
                 ->values()
                 ->all())
             ->recordActions([

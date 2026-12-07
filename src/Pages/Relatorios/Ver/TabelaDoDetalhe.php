@@ -21,6 +21,8 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Livewire\Component;
 
 /**
@@ -130,21 +132,40 @@ class TabelaDoDetalhe extends Component implements HasActions, HasSchemas, HasTa
 
         return $table
             ->identifier('detalhe')
-            ->records(fn (int $page, int $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator(
-                items: collect($payload['rows'])->forPage($page, $recordsPerPage),
-                total: count($payload['rows']),
-                perPage: $recordsPerPage,
-                currentPage: $page,
-                // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
-                options: ['pageName' => $this->getTablePaginationPageName()],
-            ))
+            // Dados fora do Eloquent, como na documentacao do Filament: a pesquisa, a ordem e a
+            // pagina chegam a funcao e e ela que as aplica, por esta ordem. A pesquisa procura
+            // no texto que a celula mostra.
+            ->records(function (?string $search, ?string $sortColumn, ?string $sortDirection, int $page, int $recordsPerPage) use ($payload, $colunas): LengthAwarePaginator {
+                $linhas = collect($payload['rows'])
+                    ->when(filled($search), fn (Collection $linhas): Collection => $linhas->filter(
+                        fn (array $linha): bool => collect(array_keys($colunas))->contains(
+                            fn (string $chave): bool => str_contains(Str::lower(self::celula($linha[$chave] ?? null)), Str::lower((string) $search)),
+                        ),
+                    ))
+                    ->when(filled($sortColumn), fn (Collection $linhas): Collection => $linhas->sortBy(
+                        $sortColumn,
+                        SORT_REGULAR,
+                        $sortDirection === 'desc',
+                    ));
+
+                return new LengthAwarePaginator(
+                    items: $linhas->forPage($page, $recordsPerPage),
+                    total: $linhas->count(),
+                    perPage: $recordsPerPage,
+                    currentPage: $page,
+                    // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
+                    options: ['pageName' => $this->getTablePaginationPageName()],
+                );
+            })
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
             ->columns(collect($colunas)
                 ->map(fn (string $rotulo, string $chave): TextColumn => TextColumn::make($chave)
                     ->label($rotulo)
                     ->formatStateUsing(fn (mixed $state): string => self::celula($state))
+                    ->placeholder('sem dados')
                     ->searchable()
+                    ->sortable()
                     ->toggleable())
                 ->values()
                 ->all())

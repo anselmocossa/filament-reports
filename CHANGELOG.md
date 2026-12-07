@@ -6,6 +6,14 @@ All notable changes to `filament-reports` are documented in this file, in the
 
 ## [1.2.2] - 2026-12-07
 
+### Changed
+- Block tables format and behave like any other Filament table. A measure is a `numeric()` column, in the
+  number format of the app's language (`app.locale`); a category (year, client number) shows as it comes;
+  an empty cell shows the "sem dados" placeholder. Every column sorts from its header, and a saved report
+  has the search field beside the column manager. Numbers keep Filament's alignment instead of being
+  pushed to the right. Search, sort and pagination run in `records()`, in that order, as the Filament
+  docs show for custom data.
+
 ### Fixed
 - Table blocks are paginated (10, 25 or 50 rows a page, 10 by default), in the report and in the
   detail of a block. They listed every row at once, up to 500, so a report with a long ranking
@@ -19,7 +27,8 @@ All notable changes to `filament-reports` are documented in this file, in the
   detail tables (`detalhe`, `detalheDoBloco`) too. Moving one table to page 3 left the others
   alone, and the page is kept in the address after a reload.
 - The row detail table set `paginated([10, 25, 50])` but still listed every row: `records()`
-  returned a plain array, which Filament does not paginate.
+  returned a plain array, which Filament does not paginate. Its search field showed but filtered
+  nothing; it now searches the text each cell shows.
 
 ## [1.2.1] - 2026-12-04
 

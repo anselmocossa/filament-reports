@@ -10,6 +10,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -48,21 +50,46 @@ class TabelaDoRelatorio extends BaseWidget
             ->description($this->avisoDeCorte($payload))
             // Cada bloco e uma tabela com o seu identificador: a pagina de uma nao muda as outras.
             ->identifier($this->bloco === null ? null : 'bloco'.$this->bloco)
-            ->records(fn (int $page, int $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator(
-                items: collect($payload['rows'] ?? [])->forPage($page, $recordsPerPage),
-                total: count($payload['rows'] ?? []),
-                perPage: $recordsPerPage,
-                currentPage: $page,
-                // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
-                options: ['pageName' => $this->getTablePaginationPageName()],
-            ))
+            // Dados fora do Eloquent, como na documentacao do Filament: a pesquisa, a ordem e a
+            // pagina chegam a funcao e e ela que as aplica, por esta ordem.
+            ->records(function (?string $search, ?string $sortColumn, ?string $sortDirection, int $page, int $recordsPerPage) use ($payload, $colunas): LengthAwarePaginator {
+                $linhas = collect($payload['rows'] ?? [])
+                    ->when(filled($search), fn (Collection $linhas): Collection => $linhas->filter(
+                        fn (array $linha): bool => collect(array_keys($colunas))->contains(
+                            fn (string $chave): bool => is_scalar($linha[$chave] ?? null)
+                                && str_contains(Str::lower((string) $linha[$chave]), Str::lower((string) $search)),
+                        ),
+                    ))
+                    ->when(filled($sortColumn), fn (Collection $linhas): Collection => $linhas->sortBy(
+                        $sortColumn,
+                        SORT_REGULAR,
+                        $sortDirection === 'desc',
+                    ));
+
+                return new LengthAwarePaginator(
+                    items: $linhas->forPage($page, $recordsPerPage),
+                    total: $linhas->count(),
+                    perPage: $recordsPerPage,
+                    currentPage: $page,
+                    // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
+                    options: ['pageName' => $this->getTablePaginationPageName()],
+                );
+            })
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
+            // A pesquisa e o gestor de colunas so no relatorio gravado, nao na pre-visualizacao.
+            ->searchable($this->configuracao === null)
             ->columns(collect($colunas)
                 ->map(fn (string $rotulo, string $chave): TextColumn => TextColumn::make($chave)
                     ->label($rotulo)
-                    ->formatStateUsing(fn (mixed $state): string => self::celula($chave, $state, isset($categorias[$chave])))
-                    ->alignEnd(fn (): bool => ! isset($categorias[$chave]) && self::colunaNumerica($chave, $payload['rows'] ?? []))
+                    // Uma medida sai como qualquer coluna numerica do Filament (o formato da lingua
+                    // da aplicacao). Uma categoria (ano, turma, numero de cliente) sai como vem.
+                    ->when(
+                        $chave !== 'dimensao' && ! isset($categorias[$chave]) && self::colunaNumerica($chave, $payload['rows'] ?? []),
+                        fn (TextColumn $coluna): TextColumn => $coluna->numeric(),
+                    )
+                    ->placeholder('sem dados')
+                    ->sortable()
                     ->toggleable($this->configuracao === null))
                 ->values()
                 ->all())
@@ -97,8 +124,7 @@ class TabelaDoRelatorio extends BaseWidget
     }
 
     /**
-     * Texto à esquerda. Um número, à direita. A amostra é a primeira célula
-     * preenchida da coluna.
+     * Uma coluna e numerica quando a primeira celula preenchida e um numero.
      *
      * @param  list<array<string, mixed>>  $linhas
      */
@@ -115,27 +141,6 @@ class TabelaDoRelatorio extends BaseWidget
         }
 
         return false;
-    }
-
-    /**
-     * Uma medida numerica sai com espaco nos milhares e virgula decimal. Uma
-     * categoria (ano, turma, numero de aluno) sai como vem.
-     */
-    public static function celula(string $chave, mixed $state, bool $categoria = false): string
-    {
-        if ($chave === 'dimensao' || $categoria) {
-            return $state === null ? 'sem dados' : (string) $state;
-        }
-
-        if (! is_numeric($state)) {
-            return (string) ($state ?? 'sem dados');
-        }
-
-        $valor = (float) $state;
-
-        return floor($valor) === $valor
-            ? number_format($valor, 0, ',', ' ')
-            : number_format($valor, 2, ',', ' ');
     }
 
     /** @return array<string, mixed> */

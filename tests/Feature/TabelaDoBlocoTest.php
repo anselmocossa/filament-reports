@@ -102,3 +102,54 @@ it('a tabela avisa quando chega ao tecto do motor', function (): void {
     expect($cortada->getDescription())->toBe('Primeira linha.')
         ->and($inteira->getDescription())->toBeNull();
 });
+
+/*
+| As tabelas dos blocos usam a formatacao do Filament: uma medida e uma coluna
+| numeric() (o formato da lingua da aplicacao), uma categoria sai como vem, uma
+| celula vazia mostra o placeholder, e todas as colunas se ordenam. No
+| relatorio gravado ha ainda a caixa de pesquisa, como numa tabela do painel.
+*/
+
+it('as colunas da tabela formatam como as do Filament', function (): void {
+    $this->actingAs(Cenario::conta());
+    Cenario::vendas();
+
+    $tabela = Livewire::test(TabelaDoRelatorio::class, ['configuracao' => [
+        'dominio' => 'vendas',
+        'tipo' => TipoBlocoRelatorio::Tabela->value,
+        'config' => ['dimensao' => 'loja', 'colunas' => ['valor']],
+    ]])->instance()->getTable();
+
+    expect($tabela->getColumn('valor')->isNumeric())->toBeTrue()
+        // A categoria nunca leva o formato de numero: um ano 2026 nao vira 2 026.
+        ->and($tabela->getColumn('dimensao')->isNumeric())->toBeFalse()
+        ->and($tabela->getColumn('valor')->isSortable())->toBeTrue()
+        ->and($tabela->getColumn('dimensao')->isSortable())->toBeTrue()
+        ->and($tabela->getColumn('valor')->getPlaceholder())->toBe('sem dados')
+        // Na pre-visualizacao do assistente nao ha caixa de pesquisa.
+        ->and($tabela->isSearchable())->toBeFalse();
+});
+
+it('a tabela do relatorio gravado pesquisa e ordena como no Filament', function (): void {
+    $quem = Cenario::conta();
+    Cenario::vendas();
+    $relatorio = Cenario::relatorio($quem);
+    $this->actingAs($quem);
+
+    $bloco = BlocoDeRelatorio::query()->create([
+        'relatorio_id' => $relatorio->getKey(),
+        'ordem' => 1,
+        'tipo' => TipoBlocoRelatorio::Tabela,
+        'dominio' => 'vendas',
+        'titulo' => 'Valor por loja',
+        'config' => ['dimensao' => 'loja', 'colunas' => ['valor']],
+    ]);
+
+    $lojas = fn ($teste): array => collect($teste->instance()->getTableRecords()->items())->pluck('dimensao')->values()->all();
+    $teste = Livewire::test(TabelaDoRelatorio::class, ['bloco' => $bloco->getKey()]);
+
+    expect($teste->instance()->getTable()->isSearchable())->toBeTrue()
+        ->and($lojas($teste->sortTable('valor')))->toBe(['Matola', 'Baixa'])
+        ->and($lojas($teste->sortTable('valor', 'desc')))->toBe(['Baixa', 'Matola'])
+        ->and($lojas($teste->searchTable('matola')))->toBe(['Matola']);
+});
