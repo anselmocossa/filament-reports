@@ -21,6 +21,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Component;
 use RuntimeException;
 
@@ -140,8 +141,17 @@ class TabelaDoDetalheDoBloco extends Component implements HasActions, HasSchemas
         $temDimensao = array_key_exists('dimensao', $colunas);
 
         return $table
-            ->records(fn (): array => $payload['rows'] ?? [])
-            ->paginated(false)
+            ->identifier('detalheDoBloco')
+            ->records(fn (int $page, int $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator(
+                items: collect($payload['rows'] ?? [])->forPage($page, $recordsPerPage),
+                total: count($payload['rows'] ?? []),
+                perPage: $recordsPerPage,
+                currentPage: $page,
+                // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
+                options: ['pageName' => $this->getTablePaginationPageName()],
+            ))
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
             ->columns(collect($colunas)
                 ->map(fn (string $rotulo, string $chave): TextColumn => TextColumn::make($chave)
                     ->label($rotulo)

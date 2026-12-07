@@ -9,6 +9,7 @@ use Filament\Reports\Widgets\Concerns\ConstroiBlocoDesenhavel;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Pagination\LengthAwarePaginator;
 use RuntimeException;
 
 /**
@@ -17,8 +18,13 @@ use RuntimeException;
  * qualquer anfitriao, e o motor devolve uma lista de arrays, nunca um
  * Builder. E o mesmo padrao da pre-visualizacao da troca de dados.
  *
- * Sem paginacao: o tecto vem do limite do BlocoDesenhavel (500 fora do
- * assistente, 50 dentro dele).
+ * Paginada (10, 25 ou 50 linhas por pagina) sobre as linhas que o motor
+ * devolve: o tecto vem do limite do BlocoDesenhavel (500 fora do assistente,
+ * 50 dentro dele; 2000 numa fonte pronta). Sem paginacao, uma tabela de 500
+ * linhas fazia da pagina do relatorio um scroll sem fim. Quando a tabela
+ * chega ao tecto, a descricao diz que sao as primeiras linhas e, no
+ * relatorio, que a lista completa esta na exportacao em Excel (a mesma frase
+ * do PDF).
  */
 class TabelaDoRelatorio extends BaseWidget
 {
@@ -39,8 +45,19 @@ class TabelaDoRelatorio extends BaseWidget
 
         return $table
             ->heading($payload['heading'] ?? null)
-            ->records(fn (): array => $payload['rows'] ?? [])
-            ->paginated(false)
+            ->description($this->avisoDeCorte($payload))
+            // Cada bloco e uma tabela com o seu identificador: a pagina de uma nao muda as outras.
+            ->identifier($this->bloco === null ? null : 'bloco'.$this->bloco)
+            ->records(fn (int $page, int $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator(
+                items: collect($payload['rows'] ?? [])->forPage($page, $recordsPerPage),
+                total: count($payload['rows'] ?? []),
+                perPage: $recordsPerPage,
+                currentPage: $page,
+                // Varias tabelas na mesma pagina: o paginador leva o nome de pagina da tabela.
+                options: ['pageName' => $this->getTablePaginationPageName()],
+            ))
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
             ->columns(collect($colunas)
                 ->map(fn (string $rotulo, string $chave): TextColumn => TextColumn::make($chave)
                     ->label($rotulo)
@@ -52,6 +69,31 @@ class TabelaDoRelatorio extends BaseWidget
             ->emptyStateHeading('Sem dados para esta configuração')
             ->emptyStateDescription('Muda o domínio, o agrupamento ou os filtros do bloco.')
             ->emptyStateIcon('heroicon-o-table-cells');
+    }
+
+    /**
+     * Uma tabela que chegou ao tecto do motor mostra so as primeiras linhas.
+     * Fora do assistente (limite de 500) acrescenta onde esta o resto.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function avisoDeCorte(array $payload): ?string
+    {
+        $linhas = count($payload['rows'] ?? []);
+        $limite = $this->blocoDesenhavel()?->limite ?? 0;
+        $cortada = $payload['truncado'] ?? ($limite > 0 && $linhas >= $limite);
+
+        if (! $cortada || $linhas === 0) {
+            return null;
+        }
+
+        $aviso = $linhas === 1
+            ? 'Primeira linha.'
+            : 'Primeiras '.number_format($linhas, 0, ',', ' ').' linhas.';
+
+        return $limite >= 500
+            ? $aviso.' A lista completa está na exportação em Excel.'
+            : $aviso;
     }
 
     /**

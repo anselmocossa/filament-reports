@@ -4,6 +4,23 @@ All notable changes to `filament-reports` are documented in this file, in the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-07
+
+### Fixed
+- Table blocks are paginated (10, 25 or 50 rows a page, 10 by default), in the report and in the
+  detail of a block. They listed every row at once, up to 500, so a report with a long ranking
+  turned into an endless scroll.
+- A table that reaches the engine's ceiling (500 rows in a report, 50 in the wizard preview, 2000
+  for a ready-made source) says so under its heading: "Primeiras 500 linhas. A lista completa
+  está na exportação em Excel.", the same note as the PDF. In the wizard preview only the first
+  sentence shows.
+- Each table on a report page keeps its own page, as the Filament docs show for custom data:
+  every block has its own `identifier()` and the paginator carries that table's page name. The
+  detail tables (`detalhe`, `detalheDoBloco`) too. Moving one table to page 3 left the others
+  alone, and the page is kept in the address after a reload.
+- The row detail table set `paginated([10, 25, 50])` but still listed every row: `records()`
+  returned a plain array, which Filament does not paginate.
+
 ## [1.2.1] - 2026-12-04
 
 Fixes found while setting up the first reports of a project on SQL Server whose user table has

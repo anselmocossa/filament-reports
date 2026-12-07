@@ -222,6 +222,8 @@ final class DesenhadorDeBlocos
                 'columns' => $quadro['columns'],
                 'rows' => array_slice($quadro['rows'], 0, 2000),
                 'heading' => $bloco->titulo ?? $dominio->rotulo(),
+                // O tecto de uma fonte pronta e 2000, nao o limite do bloco.
+                'truncado' => count($quadro['rows']) > 2000,
             ];
         }
 
